@@ -7,11 +7,15 @@
 <style>
 body { font-family:"Segoe UI",Arial,sans-serif; background:linear-gradient(120deg,#fff8dc,#ffe4e6); text-align:center; margin:0; padding:20px;}
 h1 { color:#6d28d9; }
-#game-container { background:white; border-radius:20px; box-shadow:0 4px 10px rgba(0,0,0,0.15); display:inline-block; padding:20px; max-width:500px; width:100%; }
+#menu, #game-container, #ranking-container { background:white; border-radius:20px; box-shadow:0 4px 10px rgba(0,0,0,0.15); display:inline-block; padding:20px; max-width:500px; width:100%; box-sizing:border-box; }
 img { max-width:100%; border-radius:15px; margin-bottom:15px; box-shadow:0 2px 8px rgba(0,0,0,0.1);}
 button { padding:10px 20px; border:none; border-radius:10px; margin:5px; background-color:#7c3aed; color:white; font-weight:bold; cursor:pointer; transition:0.3s;}
 button:hover { background-color:#5b21b6;}
-select, input { padding:10px; border-radius:8px; border:1px solid #ccc; width:80%; margin-top:5px; margin-bottom:10px;}
+.qr-btn { background-color:#059669; margin-top:15px; }
+.qr-btn:hover { background-color:#047857; }
+#qr-box { margin-top:15px; padding:15px; border:1px dashed #ccc; border-radius:12px; display:none; }
+#qr-box img { width:200px; height:200px; margin-bottom:5px; box-shadow:none; }
+select, input { padding:10px; border-radius:8px; border:1px solid #ccc; width:85%; margin-top:5px; margin-bottom:10px; box-sizing:border-box;}
 #result{font-size:18px;font-weight:bold;margin-top:15px;}
 #score{font-size:18px;font-weight:bold;color:#16a34a;margin-top:10px;}
 #timer{font-size:18px;font-weight:bold;color:#dc2626;margin-bottom:10px;}
@@ -26,12 +30,19 @@ th { background:#7c3aed; color:white;}
 <h1>🏭 Lăng kính người tiêu dùng</h1>
 
 <div id="menu">
-  <h3>Nhập tên của bạn:</h3>
-  <input type="text" id="playerName" placeholder="Nhập tên...">
+  <h3>Đăng nhập người chơi</h3>
+  <input type="text" id="playerName" placeholder="Nhập họ tên / mã nhân viên...">
   <h2>Chọn chế độ chơi</h2>
   <button onclick="startGame('sanpham')">🥯 Sản phẩm</button>
   <button onclick="startGame('baobi1')">📦 Bao bì cấp 1</button>
   <button onclick="startGame('baobi2')">📦 Bao bì cấp 2</button>
+  <br>
+  <button class="qr-btn" onclick="toggleQR()">📱 Hiện mã QR vào chơi</button>
+  <div id="qr-box">
+    <p style="margin:0 0 8px 0; font-size:14px; font-weight:bold;">Quét mã QR để mở game trên điện thoại</p>
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=https://lehienbqc53-cpu.github.io/Mygame/" alt="QR Code Game">
+    <p style="margin:0; font-size:12px; color:#555;">https://lehienbqc53-cpu.github.io/Mygame/</p>
+  </div>
 </div>
 
 <div id="game-container" style="display:none;">
@@ -72,6 +83,7 @@ th { background:#7c3aed; color:white;}
 const scriptURL = "https://script.google.com/macros/s/AKfycbzY2g5F8OmEgS_TNGLPYxkC_upeURQfpdKNesFngSSRdf6Vmqj3nrWqrdFzPSE1pqaGLw/exec";
 const baseURL = "https://lehienbqc53-cpu.github.io/Mygame/Anh/";
 
+// 1. DANH SÁCH ẢNH LỖI SẢN PHẨM (Thêm dòng mới vào đây)
 const productErrors = [
   { src:"Banh_Be_Vo.webp", correctError:"Bánh bể vỡ" },
   { src:"Banh_Khuyet.webp", correctError:"Bánh khuyết" },
@@ -81,8 +93,10 @@ const productErrors = [
   { src:"Banh_Mau_Sac_Khong_Dat.webp", correctError:"Màu sắc không đạt" },
   { src:"Banh_Rop_Mat.webp", correctError:"Rộp mặt" },
   { src:"Banh_Sut_Mat_Mieng.webp", correctError:"Sứt mất miếng" }
+  // Ví dụ thêm mới: ,{ src:"Banh_Loi_Moi.webp", correctError:"Tên lỗi mới" }
 ];
 
+// 2. DANH SÁCH ẢNH LỖI BAO BÌ CẤP 1 (Thêm dòng mới vào đây)
 const pack1Errors = [
   { src:"Sai_Date_Code.webp", correctError:"Sai date code" },
   { src:"Bang_Keo_Noi_Cuon.webp", correctError:"Băng keo nối cuộn" },
@@ -97,6 +111,7 @@ const pack1Errors = [
   { src:"Lech_Bao_Bi.webp", correctError:"Lệch bao bì" }
 ];
 
+// 3. DANH SÁCH ẢNH LỖI BAO BÌ CẤP 2 (Thêm dòng mới vào đây)
 const pack2Errors = [
   { src:"Bang_Keo_Nhan_Khong_Du chieu_dai.webp", correctError:"Băng keo nhăn không đủ chiều dài" },
   { src:"Hop_Bung_Keo.webp", correctError:"Hộp bung keo" },
@@ -128,9 +143,13 @@ const rankingContainer=document.getElementById("ranking-container");
 const errorSelect=document.getElementById("errorSelect");
 const finalScore=document.getElementById("finalScore");
 
-// Mapping từ Sheet mode sang tiếng Việt
 const modeMap = { "sanpham":"Sản phẩm", "baobi1":"Bao bì cấp 1", "baobi2":"Bao bì cấp 2" };
 const errorOptions = { sanpham: productErrors.map(e=>e.correctError), baobi1: pack1Errors.map(e=>e.correctError), baobi2: pack2Errors.map(e=>e.correctError) };
+
+function toggleQR() {
+  const qrBox = document.getElementById("qr-box");
+  qrBox.style.display = (qrBox.style.display === "block") ? "none" : "block";
+}
 
 async function saveScore(playerName, mode, score){
   try{
@@ -149,13 +168,14 @@ function shuffleArray(array){ for(let i=array.length-1;i>0;i--){ const j=Math.fl
 
 function startGame(selectedMode){
   playerName=document.getElementById("playerName").value.trim();
-  if(!playerName){ alert("Hãy nhập tên!"); return; }
+  if(!playerName){ alert("Hãy nhập họ tên hoặc mã nhân viên trước khi chơi!"); return; }
   mode=selectedMode;
 
   const baseErrors = mode==="sanpham"?productErrors:mode==="baobi1"?pack1Errors:pack2Errors;
   const timestamp="?v="+Date.now();
   images=baseErrors.map(img=>({...img, src:baseURL+img.src+timestamp, isGood:false}));
 
+  // 4. DANH SÁCH ẢNH ĐẠT (Thêm ảnh đạt mới vào đây nếu có)
   if(mode==="sanpham"){ images.push({src:baseURL+"Banh_Dat_1.webp"+timestamp,isGood:true},{src:baseURL+"Banh_Dat_2.webp"+timestamp,isGood:true}); }
   else if(mode==="baobi1"){ images.push({src:baseURL+"Bao_Bi_Cap_1_Dat.webp"+timestamp,isGood:true}); }
   else{ images.push({src:baseURL+"Bao_Bi_Cap_2_Dat.webp"+timestamp,isGood:true}); }
@@ -184,8 +204,28 @@ function startTimer(){
 function checkAnswer(isGoodSelected){
   if(answered) return;
   const currentImg=images[current];
-  if(currentImg.isGood){ resultElement.textContent="🎉 Chính xác! Đây là ảnh đạt!"; score++; scoreElement.textContent="Điểm: "+score; answered=true; clearInterval(timerInterval); errorSection.style.display="none"; }
-  else{ if(!isGoodSelected){ resultElement.textContent="❗ Đây là lỗi, chọn loại lỗi!"; errorSection.style.display="block"; } else{ resultElement.textContent="❌ Sai rồi!"; errorSection.style.display="none"; } }
+  if(currentImg.isGood){
+    if(isGoodSelected){
+      resultElement.textContent="🎉 Chính xác! Đây là ảnh đạt!";
+      score++;
+      scoreElement.textContent="Điểm: "+score;
+    } else {
+      resultElement.textContent="❌ Sai rồi! Đây là ảnh đạt!";
+    }
+    answered=true;
+    clearInterval(timerInterval);
+    errorSection.style.display="none";
+  } else {
+    if(!isGoodSelected){
+      resultElement.textContent="❗ Đây là lỗi, chọn loại lỗi!";
+      errorSection.style.display="block";
+    } else {
+      resultElement.textContent="❌ Sai rồi! Đây là ảnh lỗi!";
+      answered=true;
+      clearInterval(timerInterval);
+      errorSection.style.display="none";
+    }
+  }
 }
 
 function submitError(){
@@ -224,10 +264,7 @@ async function updateRankingByMode(){
   rankingTable.innerHTML = tableHTML;
 }
 
-// Refresh bảng xếp hạng mỗi 10s
 setInterval(()=>{ if(rankingContainer.style.display==="block") updateRankingByMode(); },10000);
 </script>
 </body>
 </html>
-
-
