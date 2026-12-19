@@ -83,7 +83,7 @@ th { background:#7c3aed; color:white;}
 const scriptURL = "https://script.google.com/macros/s/AKfycbzY2g5F8OmEgS_TNGLPYxkC_upeURQfpdKNesFngSSRdf6Vmqj3nrWqrdFzPSE1pqaGLw/exec";
 const baseURL = "https://lehienbqc53-cpu.github.io/Mygame/Anh/";
 
-// 1. DANH SÁCH ẢNH LỖI SẢN PHẨM (Thêm dòng mới vào đây)
+// 1. DANH SÁCH ẢNH LỖI SẢN PHẨM
 const productErrors = [
   { src:"Banh_Be_Vo.webp", correctError:"Bánh bể vỡ" },
   { src:"Banh_Khuyet.webp", correctError:"Bánh khuyết" },
@@ -97,7 +97,7 @@ const productErrors = [
   { src:"Banh_Ban.webp", correctError:"Bánh bẩn" }
 ];
 
-// 2. DANH SÁCH ẢNH LỖI BAO BÌ CẤP 1 (Thêm dòng mới vào đây)
+// 2. DANH SÁCH ẢNH LỖI BAO BÌ CẤP 1
 const pack1Errors = [
   { src:"Sai_Date_Code.webp", correctError:"Sai date code" },
   { src:"Bang_Keo_Noi_Cuon.webp", correctError:"Băng keo nối cuộn" },
@@ -112,7 +112,7 @@ const pack1Errors = [
   { src:"Lech_Bao_Bi.webp", correctError:"Lệch bao bì" }
 ];
 
-// 3. DANH SÁCH ẢNH LỖI BAO BÌ CẤP 2 (Thêm dòng mới vào đây)
+// 3. DANH SÁCH ẢNH LỖI BAO BÌ CẤP 2
 const pack2Errors = [
   { src:"Bang_Keo_Nhan_Khong_Du chieu_dai.webp", correctError:"Băng keo nhăn không đủ chiều dài" },
   { src:"Hop_Bung_Keo.webp", correctError:"Hộp bung keo" },
@@ -132,7 +132,7 @@ const pack2Errors = [
   { src:"Dan_Lech.webp", correctError:"Dán lệch" }
 ];
 
-let images=[], mode="", current=0, score=0, answered=false, timeLeft=20, timerInterval, playerName="";
+let images=[], mode="", current=0, score=0, correctCount=0, answered=false, timeLeft=20, timerInterval, playerName="";
 const imgElement=document.getElementById("biscuitImage");
 const resultElement=document.getElementById("result");
 const errorSection=document.getElementById("errorSection");
@@ -152,9 +152,20 @@ function toggleQR() {
   qrBox.style.display = (qrBox.style.display === "block") ? "none" : "block";
 }
 
-async function saveScore(playerName, mode, score){
+async function saveScore(playerName, mode, score, correct, total){
   try{
-    await fetch(scriptURL, { method:"POST", mode:"no-cors", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ten_nguoi_choi:playerName, muc_choi:mode, diem:score}) });
+    await fetch(scriptURL, {
+      method:"POST",
+      mode:"no-cors",
+      headers:{"Content-Type":"text/plain;charset=utf-8"},
+      body:JSON.stringify({
+        name: playerName,
+        category: mode,
+        score: score,
+        correct: correct,
+        total: total
+      })
+    });
   }catch(err){ console.error("POST lỗi:", err); }
 }
 
@@ -171,101 +182,13 @@ function startGame(selectedMode){
   playerName=document.getElementById("playerName").value.trim();
   if(!playerName){ alert("Hãy nhập họ tên hoặc mã nhân viên trước khi chơi!"); return; }
   mode=selectedMode;
+  current=0; score=0; correctCount=0;
+  scoreElement.textContent="Điểm: 0";
 
   const baseErrors = mode==="sanpham"?productErrors:mode==="baobi1"?pack1Errors:pack2Errors;
   const timestamp="?v="+Date.now();
   images=baseErrors.map(img=>({...img, src:baseURL+img.src+timestamp, isGood:false}));
 
-  // 4. DANH SÁCH ẢNH ĐẠT (Thêm ảnh đạt mới vào đây nếu có)
   if(mode==="sanpham"){ images.push({src:baseURL+"Banh_Dat_1.webp"+timestamp,isGood:true},{src:baseURL+"Banh_Dat_2.webp"+timestamp,isGood:true}); }
   else if(mode==="baobi1"){ images.push({src:baseURL+"Bao_Bi_Cap_1_Dat.webp"+timestamp,isGood:true}); }
-  else{ images.push({src:baseURL+"Bao_Bi_Cap_2_Dat.webp"+timestamp,isGood:true}); }
-
-  shuffleArray(images);
-  menu.style.display="none"; gameContainer.style.display="block";
-  loadErrorOptions(); loadImage();
-}
-
-function loadErrorOptions(){
-  errorSelect.innerHTML="<option value=''>-- Chọn loại lỗi --</option>";
-  errorOptions[mode].forEach(opt=>{
-    const option=document.createElement("option");
-    option.value=opt; option.textContent=opt; errorSelect.appendChild(option);
-  });
-}
-
-function startTimer(){
-  timerElement.textContent=`Thời gian: ${timeLeft}s`;
-  timerInterval=setInterval(()=>{
-    timeLeft--; timerElement.textContent=`Thời gian: ${timeLeft}s`;
-    if(timeLeft<=0){ clearInterval(timerInterval); resultElement.textContent="⏰ Hết thời gian!"; answered=true; errorSection.style.display="none"; setTimeout(nextImage,1500); }
-  },1000);
-}
-
-function checkAnswer(isGoodSelected){
-  if(answered) return;
-  const currentImg=images[current];
-  if(currentImg.isGood){
-    if(isGoodSelected){
-      resultElement.textContent="🎉 Chính xác! Đây là ảnh đạt!";
-      score++;
-      scoreElement.textContent="Điểm: "+score;
-    } else {
-      resultElement.textContent="❌ Sai rồi! Đây là ảnh đạt!";
-    }
-    answered=true;
-    clearInterval(timerInterval);
-    errorSection.style.display="none";
-  } else {
-    if(!isGoodSelected){
-      resultElement.textContent="❗ Đây là lỗi, chọn loại lỗi!";
-      errorSection.style.display="block";
-    } else {
-      resultElement.textContent="❌ Sai rồi! Đây là ảnh lỗi!";
-      answered=true;
-      clearInterval(timerInterval);
-      errorSection.style.display="none";
-    }
-  }
-}
-
-function submitError(){
-  const selected=errorSelect.value;
-  const currentImg=images[current];
-  if(!selected){ resultElement.textContent="⚠️ Chọn loại lỗi!"; return; }
-  if(selected===currentImg.correctError){ resultElement.textContent="✅ Chính xác!"; score++; } 
-  else{ resultElement.textContent="❌ Sai loại lỗi."; }
-  scoreElement.textContent="Điểm: "+score;
-  answered=true; errorSection.style.display="none"; clearInterval(timerInterval);
-}
-
-function nextImage(){ if(current<images.length-1){ current++; loadImage(); } else{ showFinalScore(); } }
-
-function loadImage(){ const currentImg=images[current]; imgElement.src=currentImg.src; resultElement.textContent=""; errorSection.style.display="none"; errorSelect.value=""; answered=false; clearInterval(timerInterval); timeLeft=20; startTimer(); }
-
-async function showFinalScore(){
-  clearInterval(timerInterval);
-  gameContainer.style.display="none";
-  rankingContainer.style.display="block";
-  finalScore.textContent=`Điểm của bạn: ${score}/${images.length}`;
-  await saveScore(playerName, mode, score);
-  await updateRankingByMode();
-}
-
-async function updateRankingByMode(){
-  const selectedMode = document.getElementById("rankingModeSelect").value;
-  const ranking = await getRanking();
-  const filtered = selectedMode ? ranking.filter(r => modeMap[r.mode]===selectedMode) : ranking;
-  const rankingTable = document.getElementById("rankingTable");
-  let tableHTML = `<tr><th>Hạng</th><th>Tên</th><th>Mục chơi</th><th>Điểm</th></tr>`;
-  filtered.slice(0,10).forEach((r,i)=>{
-    const modeName = modeMap[r.mode] || r.mode;
-    tableHTML += `<tr><td>${i+1}</td><td>${r.name}</td><td>${modeName}</td><td>${r.score}</td></tr>`;
-  });
-  rankingTable.innerHTML = tableHTML;
-}
-
-setInterval(()=>{ if(rankingContainer.style.display==="block") updateRankingByMode(); },10000);
-</script>
-</body>
-</html>
+  else{ images.push({
